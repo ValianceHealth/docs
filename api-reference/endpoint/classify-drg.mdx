@@ -1,0 +1,49 @@
+---
+title: 'Classify DRG'
+openapi: 'POST /api/v1/drg/classify/'
+---
+
+## Overview
+
+This endpoint classifies ICD-10-CM diagnosis codes and ICD-10-PCS procedure codes into an MS-DRG (Medicare Severity-Diagnosis Related Group) code.
+
+It uses the **vhdrg** classification engine — a deterministic, rule-based grouper that mirrors the CMS GROUPER logic. There is **no LLM involved**, so every request costs **$0** and returns in under 50ms.
+
+## When to use this endpoint
+
+- You already have structured ICD-10 codes (diagnosis and/or procedure)
+- You need fast, deterministic, reproducible DRG assignments
+- You want to batch-classify encounters programmatically
+
+<Note>
+  If you have **clinical text** instead of structured codes, use the [AI Agent endpoint](/api-reference/endpoint/classify-drg-agent) which can extract codes from natural language.
+</Note>
+
+## ICD-10 code format
+
+- **Diagnosis codes** (ICD-10-CM): 3-7 characters, e.g. `B20`, `J189`, `E0810`
+- **Procedure codes** (ICD-10-PCS): Always 7 characters, e.g. `02YA0Z0`
+- Dots are **automatically stripped** — both `J18.9` and `J189` are accepted
+
+## MS-DRG versions
+
+| Version | Fiscal Year |
+|---------|-------------|
+| `v43`   | FY 2026 (default) |
+| `v40`   | FY 2023 |
+| `v39`   | FY 2022 |
+| `v38`   | FY 2021 |
+| `v37`   | FY 2020 |
+| `v36`   | FY 2019 |
+| `v35`   | FY 2018 |
+
+## Understanding the response
+
+- **`primary_drg`** — The assigned DRG code (3-digit string)
+- **`mdc`** — Major Diagnostic Category (00-25), determined by the principal diagnosis
+- **`type`** — `M` for Medical (no significant OR procedure) or `P` for Procedural
+- **`all_candidates`** — All DRG codes the grouper considered. The first is the primary assignment.
+
+<Tip>
+  Many DRGs come in severity tiers: **with MCC** (Major Complication/Comorbidity), **with CC**, or **without CC/MCC**. Add secondary diagnoses to see how comorbidities affect the DRG.
+</Tip>

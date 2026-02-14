@@ -1,54 +1,110 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "OpenAPI Plant Store",
-    "description": "A sample API that uses a plant store as an example to demonstrate features in the OpenAPI specification",
-    "license": {
-      "name": "MIT"
-    },
+    "title": "Valiance Health API",
+    "description": "API for DRG classification, medical coding, and healthcare analytics",
     "version": "1.0.0"
   },
   "servers": [
     {
-      "url": "http://sandbox.mintlify.com"
+      "url": "https://healthproximate.com",
+      "description": "Production"
     }
   ],
   "security": [
     {
-      "bearerAuth": []
+      "apiKeyAuth": []
     }
   ],
   "paths": {
-    "/plants": {
-      "get": {
-        "description": "Returns all plants from the system that the user has access to",
-        "parameters": [
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "The maximum number of results to return",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
+    "/api/v1/drg/classify/": {
+      "post": {
+        "summary": "Classify ICD-10 codes into MS-DRG",
+        "description": "Classify ICD-10-CM diagnosis codes and ICD-10-PCS procedure codes into an MS-DRG code using the vhdrg classification engine. This endpoint uses deterministic rule-based classification with no LLM cost ($0 per request).",
+        "operationId": "classifyDrg",
+        "tags": ["DRG Classification"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DRGClassifyRequest"
+              },
+              "examples": {
+                "pneumonia": {
+                  "summary": "Simple Pneumonia",
+                  "value": {
+                    "dx_codes": ["J189", "J310"],
+                    "gender": "F",
+                    "is_alive": true
+                  }
+                },
+                "heartTransplant": {
+                  "summary": "Heart Transplant with MCC",
+                  "value": {
+                    "dx_codes": ["I10", "E0800"],
+                    "pr_codes": ["02YA0Z0"],
+                    "gender": "M",
+                    "is_alive": true,
+                    "version": "v43"
+                  }
+                },
+                "hiv": {
+                  "summary": "HIV Diagnosis",
+                  "value": {
+                    "dx_codes": ["B20"],
+                    "gender": "F",
+                    "is_alive": true
+                  }
+                }
+              }
             }
           }
-        ],
+        },
         "responses": {
           "200": {
-            "description": "Plant response",
+            "description": "DRG classification result",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Plant"
+                  "$ref": "#/components/schemas/DRGClassifyResponse"
+                },
+                "examples": {
+                  "pneumonia": {
+                    "summary": "Simple Pneumonia",
+                    "value": {
+                      "primary_drg": "195",
+                      "description": "SIMPLE PNEUMONIA AND PLEURISY WITHOUT CC/MCC",
+                      "mdc": "04",
+                      "type": "M",
+                      "all_candidates": ["195", "000"],
+                      "version": "v43",
+                      "fiscal_year": "FY 2026",
+                      "input": {
+                        "dx_codes": ["J189", "J310"],
+                        "pr_codes": [],
+                        "gender": "F",
+                        "is_alive": true
+                      },
+                      "response_time_ms": 12
+                    }
                   }
                 }
               }
             }
           },
           "400": {
-            "description": "Unexpected error",
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
             "content": {
               "application/json": {
                 "schema": {
@@ -56,35 +112,9 @@
                 }
               }
             }
-          }
-        }
-      },
-      "post": {
-        "description": "Creates a new plant in the store",
-        "requestBody": {
-          "description": "Plant to add to the store",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewPlant"
-              }
-            }
           },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "plant response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Plant"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "unexpected error",
+          "500": {
+            "description": "Internal server error",
             "content": {
               "application/json": {
                 "schema": {
@@ -96,28 +126,73 @@
         }
       }
     },
-    "/plants/{id}": {
-      "delete": {
-        "description": "Deletes a single plant based on the ID supplied",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "ID of plant to delete",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
+    "/api/v1/drg/agent/": {
+      "post": {
+        "summary": "AI agent for DRG classification",
+        "description": "Use an AI agent to classify hospital encounters into MS-DRG codes from natural language clinical text. The agent extracts ICD-10 codes from clinical descriptions, classifies them, and explains the DRG assignment. Cost: ~$0.01-0.05 per request (Claude Sonnet via AWS Bedrock).",
+        "operationId": "classifyDrgAgent",
+        "tags": ["DRG Classification"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DRGAgentRequest"
+              },
+              "examples": {
+                "hivDiagnosis": {
+                  "summary": "HIV Diagnosis",
+                  "value": {
+                    "message": "Patient with HIV diagnosis B20"
+                  }
+                },
+                "clinicalNote": {
+                  "summary": "Clinical Note",
+                  "value": {
+                    "message": "65yo male admitted for pneumonia with diabetes type 1 with ketoacidosis. Chest X-ray confirmed bilateral infiltrates. Started on IV antibiotics.",
+                    "version": "v43"
+                  }
+                }
+              }
             }
           }
-        ],
+        },
         "responses": {
-          "204": {
-            "description": "Plant deleted",
-            "content": {}
+          "200": {
+            "description": "Agent response with DRG classification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DRGAgentResponse"
+                },
+                "examples": {
+                  "hivResponse": {
+                    "summary": "HIV Classification",
+                    "value": {
+                      "response": "Based on the diagnosis code B20 (HIV disease), this classifies to **DRG 977** - HIV WITH RELATED CONDITION.\n\n- **MDC:** 25 (HIV Infections)\n- **Type:** Medical (M)\n- **Severity:** This DRG does not have CC/MCC variants.\n\nThe principal diagnosis B20 (Human immunodeficiency virus disease) drives the assignment directly to MDC 25, which covers all HIV-related conditions.",
+                      "token_usage": {
+                        "input_tokens": 1520,
+                        "output_tokens": 340
+                      },
+                      "response_time_ms": 3200
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "unexpected error",
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
             "content": {
               "application/json": {
                 "schema": {
@@ -125,28 +200,16 @@
                 }
               }
             }
-          }
-        }
-      }
-    }
-  },
-  "webhooks": {
-    "/plant/webhook": {
-      "post": {
-        "description": "Information about a new plant added to the store",
-        "requestBody": {
-          "description": "Plant added to the store",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewPlant"
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
             }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Return a 200 status to indicate that the data was received successfully"
           }
         }
       }
@@ -154,63 +217,192 @@
   },
   "components": {
     "schemas": {
-      "Plant": {
-        "required": [
-          "name"
-        ],
+      "DRGClassifyRequest": {
         "type": "object",
+        "required": ["dx_codes"],
         "properties": {
-          "name": {
-            "description": "The name of the plant",
-            "type": "string"
+          "dx_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "description": "ICD-10-CM diagnosis codes. The first code is the principal diagnosis. Dots are automatically stripped (e.g. J18.9 becomes J189).",
+            "example": ["J189", "J310"]
           },
-          "tag": {
-            "description": "Tag to specify the type",
-            "type": "string"
+          "pr_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "description": "ICD-10-PCS procedure codes (7 characters each). Pass empty array if no procedures.",
+            "example": ["02YA0Z0"]
+          },
+          "gender": {
+            "type": "string",
+            "enum": ["F", "M"],
+            "default": "F",
+            "description": "Patient gender. F = female, M = male."
+          },
+          "is_alive": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether the patient was discharged alive."
+          },
+          "version": {
+            "type": "string",
+            "enum": ["v35", "v36", "v37", "v38", "v39", "v40", "v43"],
+            "default": "v43",
+            "description": "MS-DRG version. v35=FY2018, v36=FY2019, v37=FY2020, v38=FY2021, v39=FY2022, v40=FY2023, v43=FY2026."
           }
         }
       },
-      "NewPlant": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/Plant"
+      "DRGClassifyResponse": {
+        "type": "object",
+        "properties": {
+          "primary_drg": {
+            "type": "string",
+            "description": "Primary DRG code (3-digit string, e.g. '195').",
+            "example": "195"
           },
-          {
-            "required": [
-              "id"
-            ],
+          "description": {
+            "type": "string",
+            "description": "DRG description.",
+            "example": "SIMPLE PNEUMONIA AND PLEURISY WITHOUT CC/MCC"
+          },
+          "mdc": {
+            "type": "string",
+            "description": "Major Diagnostic Category (00-25).",
+            "example": "04"
+          },
+          "type": {
+            "type": "string",
+            "description": "DRG type. M = Medical, P = Procedural.",
+            "example": "M"
+          },
+          "all_candidates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "All candidate DRG codes considered by the grouper.",
+            "example": ["195", "000"]
+          },
+          "version": {
+            "type": "string",
+            "description": "MS-DRG version used.",
+            "example": "v43"
+          },
+          "fiscal_year": {
+            "type": "string",
+            "description": "Fiscal year for the version.",
+            "example": "FY 2026"
+          },
+          "input": {
+            "$ref": "#/components/schemas/DRGClassifyInput"
+          },
+          "response_time_ms": {
+            "type": "integer",
+            "description": "Response time in milliseconds.",
+            "example": 12
+          }
+        }
+      },
+      "DRGClassifyInput": {
+        "type": "object",
+        "description": "Echo of input parameters after normalization.",
+        "properties": {
+          "dx_codes": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "pr_codes": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "gender": {
+            "type": "string"
+          },
+          "is_alive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DRGAgentRequest": {
+        "type": "object",
+        "required": ["message"],
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "Natural language clinical text or DRG question. Max 20,000 characters.",
+            "example": "Patient with HIV diagnosis B20"
+          },
+          "version": {
+            "type": "string",
+            "enum": ["v35", "v36", "v37", "v38", "v39", "v40", "v43"],
+            "description": "Optional MS-DRG version hint for the agent. If omitted, the agent uses v43 (latest)."
+          }
+        }
+      },
+      "DRGAgentResponse": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "string",
+            "description": "Agent's natural language response explaining the DRG classification."
+          },
+          "token_usage": {
             "type": "object",
+            "description": "Token usage breakdown from the LLM.",
             "properties": {
-              "id": {
-                "description": "Identification number of the plant",
+              "input_tokens": {
                 "type": "integer",
-                "format": "int64"
+                "description": "Number of input tokens consumed."
+              },
+              "output_tokens": {
+                "type": "integer",
+                "description": "Number of output tokens generated."
               }
             }
+          },
+          "response_time_ms": {
+            "type": "integer",
+            "description": "Response time in milliseconds.",
+            "example": 3200
           }
-        ]
+        }
       },
-      "Error": {
-        "required": [
-          "error",
-          "message"
-        ],
+      "ValidationError": {
         "type": "object",
         "properties": {
           "error": {
-            "type": "integer",
-            "format": "int32"
+            "type": "string",
+            "example": "Validation failed"
           },
-          "message": {
-            "type": "string"
+          "details": {
+            "type": "object",
+            "description": "Field-level validation errors."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Error message."
           }
         }
       }
     },
     "securitySchemes": {
-      "bearerAuth": {
-        "type": "http",
-        "scheme": "bearer"
+      "apiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "API key for authentication. Obtain from the Valiance Health dashboard."
       }
     }
   }

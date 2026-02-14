@@ -1,33 +1,41 @@
 ---
 title: 'Introduction'
-description: 'Example section for showcasing API endpoints'
+description: 'Valiance Health API reference'
 ---
-
-<Note>
-  If you're not looking to build API reference documentation, you can delete
-  this section by removing the api-reference folder.
-</Note>
 
 ## Welcome
 
-There are two ways to build API documentation: [OpenAPI](https://mintlify.com/docs/api-playground/openapi/setup) and [MDX components](https://mintlify.com/docs/api-playground/mdx/configuration). For the starter kit, we are using the following OpenAPI specification.
-
-<Card
-  title="Plant Store Endpoints"
-  icon="leaf"
-  href="https://github.com/mintlify/starter/blob/main/api-reference/openapi.json"
->
-  View the OpenAPI specification file
-</Card>
+The Valiance Health API provides endpoints for DRG classification, medical coding, and healthcare analytics.
 
 ## Authentication
 
-All API endpoints are authenticated using Bearer tokens and picked up from the specification file.
+All API endpoints require an API key passed via the `X-API-Key` header.
 
-```json
-"security": [
-  {
-    "bearerAuth": []
-  }
-]
+```bash
+curl -X POST https://healthproximate.com/api/v1/drg/classify/ \
+  -H "X-API-Key: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"dx_codes": ["J189"]}'
 ```
+
+You can obtain an API key from the [Valiance Health dashboard](https://healthproximate.com).
+
+## Available endpoints
+
+<CardGroup cols={2}>
+  <Card title="Classify DRG" icon="grid-2" href="/api-reference/endpoint/classify-drg">
+    Direct ICD-10 to MS-DRG classification. Deterministic, no LLM cost.
+  </Card>
+  <Card title="DRG Agent" icon="robot" href="/api-reference/endpoint/classify-drg-agent">
+    AI agent for natural language DRG classification and explanations.
+  </Card>
+</CardGroup>
+
+## Choosing the right endpoint
+
+| Need | Endpoint | Cost |
+|------|----------|------|
+| Classify structured ICD-10 codes | `POST /api/v1/drg/classify/` | $0 |
+| Classify from clinical text | `POST /api/v1/drg/agent/` | ~$0.01-0.05 |
+| Explain a DRG assignment | `POST /api/v1/drg/agent/` | ~$0.01-0.05 |
+| Batch classification | `POST /api/v1/drg/classify/` | $0 |

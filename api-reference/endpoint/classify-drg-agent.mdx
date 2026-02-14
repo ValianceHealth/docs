@@ -1,0 +1,62 @@
+---
+title: 'DRG Agent'
+openapi: 'POST /api/v1/drg/agent/'
+---
+
+## Overview
+
+This endpoint uses an **AI agent** powered by Claude Sonnet to classify hospital encounters into MS-DRG codes from **natural language** input. The agent can:
+
+- Extract ICD-10 codes from clinical text, discharge summaries, or op notes
+- Classify the extracted codes into an MS-DRG
+- Explain **why** a particular DRG was assigned
+- Answer questions about DRG logic, MDC categories, and severity levels
+
+## When to use this endpoint
+
+- You have **unstructured clinical text** (discharge summaries, op notes, clinical notes)
+- You want an **explanation** of why a DRG was assigned
+- You need help **identifying ICD-10 codes** from a clinical description
+
+<Note>
+  If you already have structured ICD-10 codes, use the [direct classification endpoint](/api-reference/endpoint/classify-drg) instead — it's faster and free ($0 per request).
+</Note>
+
+## Cost
+
+Each request costs approximately **$0.01 - $0.05** depending on the length of the input text. The `token_usage` field in the response provides exact token counts.
+
+## Example prompts
+
+<AccordionGroup>
+  <Accordion title="Clinical note">
+    ```
+    65yo male admitted for pneumonia with diabetes type 1 with ketoacidosis.
+    Chest X-ray confirmed bilateral infiltrates. Started on IV antibiotics.
+    ```
+  </Accordion>
+  <Accordion title="Structured encounter data">
+    ```
+    Patient ID: 2116139
+    Admission type: Daycare
+    Diagnoses: J18.9 (Pneumonia, unspecified), J31.0 (Chronic rhinitis)
+    Procedures: Bronchoscopy
+    Why is this grouped into DRG 195?
+    ```
+  </Accordion>
+  <Accordion title="DRG question">
+    ```
+    What is the difference between DRG 193, 194, and 195?
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Response format
+
+The agent returns a **natural language explanation** in the `response` field, typically including:
+
+1. The assigned DRG code and description
+2. The MDC (Major Diagnostic Category)
+3. Whether it's Medical or Procedural
+4. How severity (MCC/CC) affected the assignment
+5. Which diagnosis/procedure codes drove the grouping
